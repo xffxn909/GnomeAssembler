@@ -3,6 +3,7 @@
 #include <QApplication>
 #include <QPushButton>
 #include <QSpinBox>
+#include <QWidget>
 
 #include <iostream>
 
@@ -44,6 +45,16 @@ int main(int argc, char* argv[]) {
     }
     if (window.findChildren<QSpinBox*>().size() < 6) {
         std::cerr << "The GUI does not expose the expected BLAST threshold controls.\n";
+        return 1;
+    }
+
+    window.show();
+    application.processEvents();
+    const QWidget* sidebar = window.findChild<QWidget*>("sidebar");
+    const QWidget* workspace = window.findChild<QWidget*>("mainWorkspace");
+    if (!sidebar || !workspace || sidebar->width() < 250 ||
+        workspace->x() <= sidebar->x() || workspace->width() <= sidebar->width()) {
+        std::cerr << "The sidebar and workspace are not laid out side by side.\n";
         return 1;
     }
 

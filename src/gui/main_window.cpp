@@ -83,7 +83,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
 
     auto* sidebar = new QFrame(content);
     sidebar->setObjectName("sidebar");
-    sidebar->setFixedWidth(216);
+    sidebar->setFixedWidth(260);
     auto* side_layout = new QVBoxLayout(sidebar);
     side_layout->setContentsMargins(18, 22, 18, 18);
     side_layout->setSpacing(8);
@@ -117,6 +117,8 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     shell->addWidget(sidebar);
 
     auto* main_column = new QWidget(content);
+    main_column->setObjectName("mainWorkspace");
+    main_column->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     auto* main_layout = new QVBoxLayout(main_column);
     main_layout->setContentsMargins(0, 0, 0, 0);
     main_layout->setSpacing(14);
@@ -334,6 +336,10 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     log_layout->addWidget(log_);
     main_layout->addWidget(log_card);
 
+    // The workspace is a sibling of the navigation panel in the application shell.
+    // Adding it with stretch keeps the sidebar fixed at the left while the complete
+    // workspace consumes the remaining window width.
+    shell->addWidget(main_column, 1);
     setCentralWidget(content);
 
     setStyleSheet(R"(
