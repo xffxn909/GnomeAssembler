@@ -20,6 +20,8 @@
 #include <QLineEdit>
 #include <QMessageBox>
 #include <QMetaObject>
+#include <QMouseEvent>
+#include <QPainter>
 #include <QPlainTextEdit>
 #include <QProgressBar>
 #include <QPushButton>
@@ -35,6 +37,49 @@
 namespace gnome {
 
 namespace {
+
+// A compact spin box with explicit, high-contrast increment controls.  Qt style
+// sheets cannot reliably draw CSS triangles on every platform, so these are
+// painted directly while retaining native keyboard and mouse-wheel behavior.
+class TriangleSpinBox final : public QSpinBox {
+public:
+    explicit TriangleSpinBox(QWidget* parent = nullptr) : QSpinBox(parent) {
+        setButtonSymbols(QAbstractSpinBox::NoButtons);
+        setObjectName("numericSpinBox");
+    }
+
+protected:
+    void paintEvent(QPaintEvent* event) override {
+        QSpinBox::paintEvent(event);
+
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(QColor("#17282e"));
+
+        const int center_x = width() - 15;
+        const int center_y = height() / 2;
+        painter.drawPolygon(QPolygon({QPoint(center_x - 5, center_y - 4),
+                                      QPoint(center_x + 5, center_y - 4),
+                                      QPoint(center_x, center_y - 10)}));
+        painter.drawPolygon(QPolygon({QPoint(center_x - 5, center_y + 4),
+                                      QPoint(center_x + 5, center_y + 4),
+                                      QPoint(center_x, center_y + 10)}));
+    }
+
+    void mousePressEvent(QMouseEvent* event) override {
+        if (event->button() == Qt::LeftButton && event->position().x() >= width() - 30) {
+            event->position().y() < height() / 2 ? stepUp() : stepDown();
+            event->accept();
+            return;
+        }
+        QSpinBox::mousePressEvent(event);
+    }
+};
+
+QSpinBox* numeric_spinbox(QWidget* parent) {
+    return new TriangleSpinBox(parent);
+}
 
 QWidget* path_row(QLineEdit*& field, QPushButton*& button, const QString& button_text, QWidget* parent) {
     auto* row = new QWidget(parent);
@@ -189,13 +234,13 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     auto* clean_form = new QFormLayout(clean_box);
     clean_form->setContentsMargins(20, 24, 20, 18);
 
-    minimum_quality_ = new QSpinBox(clean_box);
+    minimum_quality_ = numeric_spinbox(clean_box);
     minimum_quality_->setRange(0, 93);
     minimum_quality_->setValue(20);
     minimum_quality_->setToolTip("Trim low-quality bases from the 3' end.");
     clean_form->addRow("Minimum quality:", minimum_quality_);
 
-    minimum_length_ = new QSpinBox(clean_box);
+    minimum_length_ = numeric_spinbox(clean_box);
     minimum_length_->setRange(0, 1000000);
     minimum_length_->setValue(50);
     clean_form->addRow("Minimum read length:", minimum_length_);
@@ -217,13 +262,13 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     auto* kmer_form = new QFormLayout(kmer_box);
     kmer_form->setContentsMargins(20, 24, 20, 18);
 
-    kmer_length_ = new QSpinBox(kmer_box);
+    kmer_length_ = numeric_spinbox(kmer_box);
     kmer_length_->setRange(2, 999);
     kmer_length_->setValue(21);
     kmer_length_->setToolTip("Length k of each k-mer. Use an odd number (e.g. 21, 31).");
     kmer_form->addRow("k-mer length:", kmer_length_);
 
-    min_kmer_abundance_ = new QSpinBox(kmer_box);
+    min_kmer_abundance_ = numeric_spinbox(kmer_box);
     min_kmer_abundance_->setRange(1, 1000000);
     min_kmer_abundance_->setValue(2);
     min_kmer_abundance_->setToolTip(
@@ -277,11 +322,11 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     auto* database_row = path_row(blast_database_path_, database_button, "Browse…", blast_box);
     blast_database_path_->setPlaceholderText("Formatted database prefix (leave blank to skip identification)");
     blast_form->addRow("Database prefix", database_row);
-    minimum_blast_identity_ = new QSpinBox(blast_box);
+    minimum_blast_identity_ = numeric_spinbox(blast_box);
     minimum_blast_identity_->setRange(0, 100);
     minimum_blast_identity_->setValue(70);
     blast_form->addRow("Minimum identity (%)", minimum_blast_identity_);
-    minimum_blast_coverage_ = new QSpinBox(blast_box);
+    minimum_blast_coverage_ = numeric_spinbox(blast_box);
     minimum_blast_coverage_->setRange(0, 100);
     minimum_blast_coverage_->setValue(50);
     blast_form->addRow("Query coverage (%)", minimum_blast_coverage_);
@@ -335,15 +380,15 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     setStyleSheet(R"(
         QMainWindow, #appSurface { background: #eaf1f3; color: #244049; font-family: "Segoe UI", sans-serif; }
         #sidebar, #topHeader, #glassCard, #stageCard, #runCard, #logCard { background: rgba(255, 255, 255, 220); border: 1px solid rgba(103, 139, 146, 92); border-radius: 14px; }
-        #sidebar { background: rgba(247, 251, 251, 230); }
-        #brand { font-size: 22px; color: #213d45; } #brandDetail { color: #789097; font-size: 9px; letter-spacing: 1.2px; }
+        #sidebar { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #294f57, stop:1 #1e3942); border-color: #244851; }
+        #brand { font-size: 22px; color: #f5fbfb; } #brandDetail { color: #b7d5d4; font-size: 9px; letter-spacing: 1.2px; }
         #topHeader { background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #f9fdfd, stop:1 #e8f3f2); border-color: #bcd8d5; } #heading { font-size: 23px; font-weight: 600; color: #203e47; } #sectionTitle span { font-size: 11px; font-weight: 400; color: #71868e; }
         #sectionTitle { font-size: 14px; color: #264952; } #statusPill { background: #e2f2f0; border: 1px solid #afd5d0; border-radius: 12px; } #statusLabel { color: #337570; font-weight: 600; }
-        #navigationButton { text-align: left; border: none; border-radius: 8px; padding: 10px 12px; color: #58717a; font-size: 13px; } #navigationButton:hover { background: #e4f0ef; color: #2f716e; } #navigationButton:checked { background: #d7ebe8; color: #286c69; font-weight: 600; }
-        #sideNote { background: #e8f2f1; color: #57807e; border-radius: 10px; padding: 12px; font-size: 10px; }
-        QGroupBox { font-weight: 600; color: #254954; border: 1px solid rgba(103, 139, 146, 92); border-radius: 14px; padding-top: 22px; } QGroupBox::title { subcontrol-origin: padding; subcontrol-position: top left; left: 20px; top: 8px; padding: 0; }
+        #navigationButton { text-align: left; border: none; border-radius: 8px; padding: 10px 12px; color: #c6dcdd; font-size: 13px; } #navigationButton:hover { background: rgba(137, 190, 185, 52); color: #ffffff; } #navigationButton:checked { background: #69a9a4; color: #ffffff; font-weight: 600; }
+        #sideNote { background: rgba(255, 255, 255, 22); color: #d1e4e3; border: 1px solid rgba(220, 243, 241, 42); border-radius: 10px; padding: 12px; font-size: 10px; }
+        QGroupBox { font-weight: 600; color: #254954; background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 rgba(255,255,255,244), stop:1 rgba(240,248,247,230)); border: 1px solid rgba(95, 142, 146, 125); border-radius: 14px; padding-top: 22px; } QGroupBox::title { subcontrol-origin: padding; subcontrol-position: top left; left: 20px; top: 8px; padding: 0; }
         QLabel { color: #47616a; } QLineEdit, QSpinBox { background: rgba(255,255,255,235); border: 1px solid #c8d9dc; border-radius: 7px; padding: 7px 36px 7px 9px; min-height: 20px; } QLineEdit { padding-right: 9px; } QLineEdit:focus, QSpinBox:focus { border: 1px solid #5eaaa3; }
-        QSpinBox::up-button, QSpinBox::down-button { subcontrol-origin: border; width: 28px; background: transparent; border: none; } QSpinBox::up-button { subcontrol-position: top right; } QSpinBox::down-button { subcontrol-position: bottom right; } QSpinBox::up-arrow { width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-bottom: 7px solid #17282e; } QSpinBox::down-arrow { width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 7px solid #17282e; }
+        #numericSpinBox { padding-right: 34px; }
         QPushButton { border-radius: 7px; padding: 8px 12px; font-weight: 600; } #secondaryButton, #secondaryAction, #clearLogButton { background: #f3f8f8; color: #396b6c; border: 1px solid #bdd7d5; } #secondaryButton:hover, #secondaryAction:hover, #clearLogButton:hover { background: #e0efed; }
         #primaryAction { background: #4d8f8b; color: white; border: 1px solid #417d7a; } #primaryAction:hover { background: #3f7d7a; } QPushButton:disabled { background: #e5ebeb; color: #91a0a3; border-color: #d5dddd; }
         #stageCard { background: #e8f4f2; border-color: #b9d9d5; } #pipelineStep { color: #397b78; font-size: 11px; font-weight: 600; } #runCard { background: #f0f8f7; border-color: #bddbd7; } #runStatus { color: #58727a; padding: 7px 0; }
