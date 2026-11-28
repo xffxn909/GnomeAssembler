@@ -26,7 +26,6 @@
 #include <QScrollArea>
 #include <QSizePolicy>
 #include <QSpinBox>
-#include <QStyle>
 #include <QThread>
 #include <QUrl>
 #include <QVBoxLayout>
@@ -126,7 +125,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     header->setObjectName("topHeader");
     auto* header_layout = new QHBoxLayout(header);
     header_layout->setContentsMargins(24, 18, 24, 18);
-    auto* heading = new QLabel("Assembly workspace\n<span>Prepare reads, construct a graph, and assemble verified contigs.</span>", header);
+    auto* heading = new QLabel("Assembly workspace", header);
     heading->setObjectName("heading");
     auto* status = new QFrame(header);
     status->setObjectName("statusPill");
@@ -161,10 +160,8 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     io_form->setSpacing(12);
     QPushButton* reads_button = nullptr;
     QPushButton* output_button = nullptr;
-    QWidget* reads_row = path_row(reads_path_, reads_button, "Select FASTQ", io_box);
-    QWidget* output_row = path_row(output_prefix_, output_button, "Choose folder", io_box);
-    reads_button->setIcon(style()->standardIcon(QStyle::SP_DialogOpenButton));
-    output_button->setIcon(style()->standardIcon(QStyle::SP_DirOpenIcon));
+    QWidget* reads_row = path_row(reads_path_, reads_button, "Browse FASTQ…", io_box);
+    QWidget* output_row = path_row(output_prefix_, output_button, "Choose folder…", io_box);
     io_form->addRow("FASTQ input", reads_row);
     io_form->addRow("Output directory / prefix", output_row);
     reads_path_->setPlaceholderText("Select a .fastq or .fq reads file");
@@ -244,14 +241,11 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     clean_button_ = new QPushButton("Clean FASTQ", assembly_section_);
     clean_button_->setObjectName("secondaryAction");
     clean_button_->setDefault(true);
-    clean_button_->setIcon(style()->standardIcon(QStyle::SP_BrowserReload));
     graph_button_ = new QPushButton("Build Graph", assembly_section_);
     graph_button_->setObjectName("secondaryAction");
-    graph_button_->setIcon(style()->standardIcon(QStyle::SP_FileDialogDetailedView));
     graph_button_->setToolTip("Run cleaning then k-mer counting and graph construction.");
     assemble_button_ = new QPushButton("Assemble Contigs", assembly_section_);
     assemble_button_->setObjectName("primaryAction");
-    assemble_button_->setIcon(style()->standardIcon(QStyle::SP_MediaPlay));
     assemble_button_->setToolTip("Run the shared pipeline and traverse a valid Eulerian graph into contigs.");
     button_layout->addWidget(clean_button_);
     button_layout->addWidget(graph_button_);
@@ -277,12 +271,10 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     blast_form->setRowWrapPolicy(QFormLayout::WrapLongRows);
     QPushButton* blastn_button = nullptr;
     QPushButton* database_button = nullptr;
-    auto* blastn_row = path_row(blastn_path_, blastn_button, "Browse", blast_box);
-    blastn_button->setIcon(style()->standardIcon(QStyle::SP_DialogOpenButton));
+    auto* blastn_row = path_row(blastn_path_, blastn_button, "Browse…", blast_box);
     blastn_path_->setPlaceholderText("Path to blastn.exe (leave blank to skip identification)");
     blast_form->addRow("BLASTN executable", blastn_row);
-    auto* database_row = path_row(blast_database_path_, database_button, "Browse", blast_box);
-    database_button->setIcon(style()->standardIcon(QStyle::SP_DialogOpenButton));
+    auto* database_row = path_row(blast_database_path_, database_button, "Browse…", blast_box);
     blast_database_path_->setPlaceholderText("Formatted database prefix (leave blank to skip identification)");
     blast_form->addRow("Database prefix", database_row);
     minimum_blast_identity_ = new QSpinBox(blast_box);
@@ -306,7 +298,6 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     run_layout->addWidget(run_status_label_);
     open_output_button_ = new QPushButton("Open Output Folder", run_card);
     open_output_button_->setObjectName("secondaryAction");
-    open_output_button_->setIcon(style()->standardIcon(QStyle::SP_DirOpenIcon));
     open_output_button_->setToolTip("Open the folder containing contigs and assembly reports.");
     run_layout->addWidget(open_output_button_);
     right_layout->addWidget(run_card);
@@ -326,7 +317,6 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     log_header->addStretch();
     clear_log_button_ = new QPushButton("Clear log", log_card);
     clear_log_button_->setObjectName("clearLogButton");
-    clear_log_button_->setIcon(style()->standardIcon(QStyle::SP_DialogResetButton));
     log_header->addWidget(clear_log_button_);
     log_layout->addLayout(log_header);
     log_ = new QPlainTextEdit(log_card);
@@ -344,20 +334,21 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
 
     setStyleSheet(R"(
         QMainWindow, #appSurface { background: #eaf1f3; color: #244049; font-family: "Segoe UI", sans-serif; }
-        #sidebar, #topHeader, #glassCard, #stageCard, #runCard, #logCard { background: rgba(255, 255, 255, 220); border: 1px solid rgba(103, 139, 146, 72); border-radius: 14px; }
+        #sidebar, #topHeader, #glassCard, #stageCard, #runCard, #logCard { background: rgba(255, 255, 255, 220); border: 1px solid rgba(103, 139, 146, 92); border-radius: 14px; }
         #sidebar { background: rgba(247, 251, 251, 230); }
         #brand { font-size: 22px; color: #213d45; } #brandDetail { color: #789097; font-size: 9px; letter-spacing: 1.2px; }
-        #heading { font-size: 22px; font-weight: 600; color: #203e47; } #heading span, #sectionTitle span { font-size: 11px; font-weight: 400; color: #71868e; }
+        #topHeader { background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #f9fdfd, stop:1 #e8f3f2); border-color: #bcd8d5; } #heading { font-size: 23px; font-weight: 600; color: #203e47; } #sectionTitle span { font-size: 11px; font-weight: 400; color: #71868e; }
         #sectionTitle { font-size: 14px; color: #264952; } #statusPill { background: #e2f2f0; border: 1px solid #afd5d0; border-radius: 12px; } #statusLabel { color: #337570; font-weight: 600; }
         #navigationButton { text-align: left; border: none; border-radius: 8px; padding: 10px 12px; color: #58717a; font-size: 13px; } #navigationButton:hover { background: #e4f0ef; color: #2f716e; } #navigationButton:checked { background: #d7ebe8; color: #286c69; font-weight: 600; }
         #sideNote { background: #e8f2f1; color: #57807e; border-radius: 10px; padding: 12px; font-size: 10px; }
-        QGroupBox { font-weight: 600; color: #254954; padding-top: 15px; } QGroupBox::title { subcontrol-origin: margin; left: 20px; padding: 0 4px; }
-        QLabel { color: #47616a; } QLineEdit, QSpinBox { background: rgba(255,255,255,235); border: 1px solid #c8d9dc; border-radius: 7px; padding: 7px 9px; min-height: 20px; } QLineEdit:focus, QSpinBox:focus { border: 1px solid #5eaaa3; }
+        QGroupBox { font-weight: 600; color: #254954; border: 1px solid rgba(103, 139, 146, 92); border-radius: 14px; padding-top: 22px; } QGroupBox::title { subcontrol-origin: padding; subcontrol-position: top left; left: 20px; top: 8px; padding: 0; }
+        QLabel { color: #47616a; } QLineEdit, QSpinBox { background: rgba(255,255,255,235); border: 1px solid #c8d9dc; border-radius: 7px; padding: 7px 36px 7px 9px; min-height: 20px; } QLineEdit { padding-right: 9px; } QLineEdit:focus, QSpinBox:focus { border: 1px solid #5eaaa3; }
+        QSpinBox::up-button, QSpinBox::down-button { subcontrol-origin: border; width: 28px; background: transparent; border: none; } QSpinBox::up-button { subcontrol-position: top right; } QSpinBox::down-button { subcontrol-position: bottom right; } QSpinBox::up-arrow { width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-bottom: 7px solid #17282e; } QSpinBox::down-arrow { width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 7px solid #17282e; }
         QPushButton { border-radius: 7px; padding: 8px 12px; font-weight: 600; } #secondaryButton, #secondaryAction, #clearLogButton { background: #f3f8f8; color: #396b6c; border: 1px solid #bdd7d5; } #secondaryButton:hover, #secondaryAction:hover, #clearLogButton:hover { background: #e0efed; }
         #primaryAction { background: #4d8f8b; color: white; border: 1px solid #417d7a; } #primaryAction:hover { background: #3f7d7a; } QPushButton:disabled { background: #e5ebeb; color: #91a0a3; border-color: #d5dddd; }
-        #stageCard { background: #eef6f5; } #pipelineStep { color: #477b7a; font-size: 11px; font-weight: 600; } #runCard { background: #f3f8f8; } #runStatus { color: #58727a; padding: 7px 0; }
+        #stageCard { background: #e8f4f2; border-color: #b9d9d5; } #pipelineStep { color: #397b78; font-size: 11px; font-weight: 600; } #runCard { background: #f0f8f7; border-color: #bddbd7; } #runStatus { color: #58727a; padding: 7px 0; }
         QPlainTextEdit { background: #1f343b; color: #d9eeee; border: 1px solid #355159; border-radius: 8px; padding: 8px; font-family: Consolas, monospace; font-size: 11px; } QProgressBar { border: 1px solid #b8d4d1; border-radius: 5px; background: #eff6f5; height: 8px; } QProgressBar::chunk { background: #59a39d; border-radius: 4px; }
-        QScrollArea { background: transparent; } QScrollBar:vertical { width: 9px; background: transparent; } QScrollBar::handle:vertical { background: #b7ccce; border-radius: 4px; min-height: 25px; }
+        QScrollArea { background: transparent; } QScrollBar:vertical { width: 10px; margin: 3px 1px; background: #e1ebed; border-radius: 5px; } QScrollBar::handle:vertical { background: #91b4b4; border-radius: 4px; min-height: 34px; } QScrollBar::handle:vertical:hover { background: #5f9794; } QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; } QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }
     )");
 
     // ---- Connections ----
