@@ -8,7 +8,6 @@ class QPlainTextEdit;
 class QPushButton;
 class QProgressBar;
 class QScrollArea;
-class QSpinBox;
 class QThread;
 
 namespace gnome {
@@ -35,18 +34,18 @@ private:
     QLineEdit* output_prefix_ = nullptr;
     QLineEdit* adapter_prefix_ = nullptr;
     QLineEdit* adapter_suffix_ = nullptr;
-    QSpinBox* minimum_quality_ = nullptr;
-    QSpinBox* minimum_length_ = nullptr;
+    QLineEdit* minimum_quality_ = nullptr;
+    QLineEdit* minimum_length_ = nullptr;
 
     // --- Milestone 2 k-mer inputs ---
-    QSpinBox* kmer_length_ = nullptr;
-    QSpinBox* min_kmer_abundance_ = nullptr;
+    QLineEdit* kmer_length_ = nullptr;
+    QLineEdit* min_kmer_abundance_ = nullptr;
 
     // --- Optional local BLAST+ identification ---
     QLineEdit* blastn_path_ = nullptr;
     QLineEdit* blast_database_path_ = nullptr;
-    QSpinBox* minimum_blast_identity_ = nullptr;
-    QSpinBox* minimum_blast_coverage_ = nullptr;
+    QLineEdit* minimum_blast_identity_ = nullptr;
+    QLineEdit* minimum_blast_coverage_ = nullptr;
 
     // --- Action controls ---
     QPushButton* clean_button_ = nullptr;

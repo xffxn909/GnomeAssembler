@@ -9,7 +9,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-find_package(Qt6 6.2 REQUIRED COMPONENTS Widgets)
+find_package(Qt6 6.2 REQUIRED COMPONENTS Widgets Test)
 qt_standard_project_setup()
 
 # ---------------------------------------------------------------------------
@@ -68,7 +68,7 @@ if(BUILD_TESTING)
         tests/unit/test_main_window.cpp
         src/gui/main_window.cpp
         include/gnome_assembler/main_window.h)
-    target_link_libraries(gnome_assembler_gui_tests PRIVATE gnome_assembler_core Qt6::Widgets)
+    target_link_libraries(gnome_assembler_gui_tests PRIVATE gnome_assembler_core Qt6::Widgets Qt6::Test)
     target_compile_features(gnome_assembler_gui_tests PRIVATE cxx_std_17)
     add_test(NAME gui_window COMMAND gnome_assembler_gui_tests)
 

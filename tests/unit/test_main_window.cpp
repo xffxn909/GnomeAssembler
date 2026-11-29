@@ -1,8 +1,9 @@
 #include "gnome_assembler/main_window.h"
 
 #include <QApplication>
+#include <QLineEdit>
 #include <QPushButton>
-#include <QSpinBox>
+#include <QTest>
 #include <QWidget>
 
 #include <iostream>
@@ -43,13 +44,29 @@ int main(int argc, char* argv[]) {
         std::cerr << "The GUI does not contain the Open Output Folder button.\n";
         return 1;
     }
-    if (window.findChildren<QSpinBox*>().size() < 6) {
-        std::cerr << "The GUI does not expose the expected BLAST threshold controls.\n";
-        return 1;
-    }
 
     window.show();
     application.processEvents();
+    const auto verify_typed_value = [&window](const char* object_name, const QString& input, int expected) {
+        QLineEdit* editor = window.findChild<QLineEdit*>(object_name);
+        if (!editor || editor->isReadOnly()) {
+            std::cerr << "Missing editable numeric input: " << object_name << "\n";
+            return false;
+        }
+        QTest::mouseClick(editor, Qt::LeftButton);
+        QTest::keyClick(editor, Qt::Key_A, Qt::ControlModifier);
+        QTest::keyClicks(editor, input);
+        QTest::keyClick(editor, Qt::Key_Return);
+        if (editor->text().toInt() != expected) {
+            std::cerr << "Typing into numeric input did not set " << object_name << ".\n";
+            return false;
+        }
+        return true;
+    };
+    if (!verify_typed_value("minimumQualityInput", "0", 0) ||
+        !verify_typed_value("minimumReadLengthInput", "12", 12)) {
+        return 1;
+    }
     const QWidget* sidebar = window.findChild<QWidget*>("sidebar");
     const QWidget* workspace = window.findChild<QWidget*>("mainWorkspace");
     if (!sidebar || !workspace || sidebar->width() < 250 ||

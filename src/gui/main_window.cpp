@@ -18,67 +18,60 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QIntValidator>
 #include <QMessageBox>
 #include <QMetaObject>
-#include <QMouseEvent>
-#include <QPainter>
 #include <QPlainTextEdit>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QSizePolicy>
-#include <QSpinBox>
 #include <QThread>
 #include <QUrl>
 #include <QVBoxLayout>
 #include <QWidget>
 #include <QStringList>
 
+#include <exception>
+
 namespace gnome {
 
 namespace {
 
-// A compact spin box with explicit, high-contrast increment controls.  Qt style
-// sheets cannot reliably draw CSS triangles on every platform, so these are
-// painted directly while retaining native keyboard and mouse-wheel behavior.
-class TriangleSpinBox final : public QSpinBox {
-public:
-    explicit TriangleSpinBox(QWidget* parent = nullptr) : QSpinBox(parent) {
-        setButtonSymbols(QAbstractSpinBox::NoButtons);
-        setObjectName("numericSpinBox");
+QLineEdit* numeric_input(QWidget* parent, int minimum, int maximum, int value) {
+    auto* input = new QLineEdit(parent);
+    input->setObjectName("numericInput");
+    input->setValidator(new QIntValidator(minimum, maximum, input));
+    input->setText(QString::number(value));
+    input->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+    return input;
+}
+
+QString validate_pipeline_paths(const QString& reads_path, const QString& output_prefix) {
+    if (reads_path.trimmed().isEmpty()) {
+        return "Select a FASTQ input file before starting the pipeline.";
+    }
+    const QFileInfo reads_info(reads_path);
+    if (!reads_info.exists() || !reads_info.isFile()) {
+        return "The selected FASTQ input file does not exist or is not a file.";
+    }
+    if (!reads_info.isReadable()) {
+        return "The selected FASTQ input file cannot be read.";
     }
 
-protected:
-    void paintEvent(QPaintEvent* event) override {
-        QSpinBox::paintEvent(event);
-
-        QPainter painter(this);
-        painter.setRenderHint(QPainter::Antialiasing);
-        painter.setPen(Qt::NoPen);
-        painter.setBrush(QColor("#17282e"));
-
-        const int center_x = width() - 15;
-        const int center_y = height() / 2;
-        painter.drawPolygon(QPolygon({QPoint(center_x - 5, center_y - 4),
-                                      QPoint(center_x + 5, center_y - 4),
-                                      QPoint(center_x, center_y - 10)}));
-        painter.drawPolygon(QPolygon({QPoint(center_x - 5, center_y + 4),
-                                      QPoint(center_x + 5, center_y + 4),
-                                      QPoint(center_x, center_y + 10)}));
+    if (output_prefix.trimmed().isEmpty()) {
+        return "Choose an output folder or enter an output prefix before starting the pipeline.";
     }
-
-    void mousePressEvent(QMouseEvent* event) override {
-        if (event->button() == Qt::LeftButton && event->position().x() >= width() - 30) {
-            event->position().y() < height() / 2 ? stepUp() : stepDown();
-            event->accept();
-            return;
-        }
-        QSpinBox::mousePressEvent(event);
+    const QFileInfo output_info(output_prefix);
+    const QDir output_directory = output_info.isDir() ? QDir(output_info.absoluteFilePath())
+                                                       : output_info.dir();
+    if (!output_directory.exists() && !QDir().mkpath(output_directory.absolutePath())) {
+        return "The output folder could not be created.";
     }
-};
-
-QSpinBox* numeric_spinbox(QWidget* parent) {
-    return new TriangleSpinBox(parent);
+    if (!QFileInfo(output_directory.absolutePath()).isWritable()) {
+        return "The output folder is not writable.";
+    }
+    return {};
 }
 
 QWidget* path_row(QLineEdit*& field, QPushButton*& button, const QString& button_text, QWidget* parent) {
@@ -234,15 +227,13 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     auto* clean_form = new QFormLayout(clean_box);
     clean_form->setContentsMargins(20, 24, 20, 18);
 
-    minimum_quality_ = numeric_spinbox(clean_box);
-    minimum_quality_->setRange(0, 93);
-    minimum_quality_->setValue(20);
+    minimum_quality_ = numeric_input(clean_box, 0, 93, 20);
+    minimum_quality_->setObjectName("minimumQualityInput");
     minimum_quality_->setToolTip("Trim low-quality bases from the 3' end.");
     clean_form->addRow("Minimum quality:", minimum_quality_);
 
-    minimum_length_ = numeric_spinbox(clean_box);
-    minimum_length_->setRange(0, 1000000);
-    minimum_length_->setValue(50);
+    minimum_length_ = numeric_input(clean_box, 0, 1000000, 50);
+    minimum_length_->setObjectName("minimumReadLengthInput");
     clean_form->addRow("Minimum read length:", minimum_length_);
 
     adapter_prefix_ = new QLineEdit(clean_box);
@@ -262,15 +253,11 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     auto* kmer_form = new QFormLayout(kmer_box);
     kmer_form->setContentsMargins(20, 24, 20, 18);
 
-    kmer_length_ = numeric_spinbox(kmer_box);
-    kmer_length_->setRange(2, 999);
-    kmer_length_->setValue(21);
+    kmer_length_ = numeric_input(kmer_box, 2, 999, 21);
     kmer_length_->setToolTip("Length k of each k-mer. Use an odd number (e.g. 21, 31).");
     kmer_form->addRow("k-mer length:", kmer_length_);
 
-    min_kmer_abundance_ = numeric_spinbox(kmer_box);
-    min_kmer_abundance_->setRange(1, 1000000);
-    min_kmer_abundance_->setValue(2);
+    min_kmer_abundance_ = numeric_input(kmer_box, 1, 1000000, 2);
     min_kmer_abundance_->setToolTip(
         "Discard k-mers seen fewer than this many times (removes sequencing errors).");
     kmer_form->addRow("Min k-mer abundance:", min_kmer_abundance_);
@@ -322,13 +309,9 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     auto* database_row = path_row(blast_database_path_, database_button, "Browse…", blast_box);
     blast_database_path_->setPlaceholderText("Formatted database prefix (leave blank to skip identification)");
     blast_form->addRow("Database prefix", database_row);
-    minimum_blast_identity_ = numeric_spinbox(blast_box);
-    minimum_blast_identity_->setRange(0, 100);
-    minimum_blast_identity_->setValue(70);
+    minimum_blast_identity_ = numeric_input(blast_box, 0, 100, 70);
     blast_form->addRow("Minimum identity (%)", minimum_blast_identity_);
-    minimum_blast_coverage_ = numeric_spinbox(blast_box);
-    minimum_blast_coverage_->setRange(0, 100);
-    minimum_blast_coverage_->setValue(50);
+    minimum_blast_coverage_ = numeric_input(blast_box, 0, 100, 50);
     blast_form->addRow("Query coverage (%)", minimum_blast_coverage_);
     right_layout->addWidget(blast_box);
 
@@ -387,8 +370,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
         #navigationButton { text-align: left; border: none; border-radius: 8px; padding: 10px 12px; color: #c6dcdd; font-size: 13px; } #navigationButton:hover { background: rgba(137, 190, 185, 52); color: #ffffff; } #navigationButton:checked { background: #69a9a4; color: #ffffff; font-weight: 600; }
         #sideNote { background: rgba(255, 255, 255, 22); color: #d1e4e3; border: 1px solid rgba(220, 243, 241, 42); border-radius: 10px; padding: 12px; font-size: 10px; }
         QGroupBox { font-weight: 600; color: #254954; background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 rgba(255,255,255,244), stop:1 rgba(240,248,247,230)); border: 1px solid rgba(95, 142, 146, 125); border-radius: 14px; padding-top: 22px; } QGroupBox::title { subcontrol-origin: padding; subcontrol-position: top left; left: 20px; top: 8px; padding: 0; }
-        QLabel { color: #47616a; } QLineEdit, QSpinBox { background: rgba(255,255,255,235); border: 1px solid #c8d9dc; border-radius: 7px; padding: 7px 36px 7px 9px; min-height: 20px; } QLineEdit { padding-right: 9px; } QLineEdit:focus, QSpinBox:focus { border: 1px solid #5eaaa3; }
-        #numericSpinBox { padding-right: 34px; }
+        QLabel { color: #47616a; } QLineEdit { background: rgba(255,255,255,235); border: 1px solid #c8d9dc; border-radius: 7px; padding: 7px 9px; min-height: 20px; } QLineEdit:focus { border: 1px solid #5eaaa3; }
         QPushButton { border-radius: 7px; padding: 8px 12px; font-weight: 600; } #secondaryButton, #secondaryAction, #clearLogButton { background: #f3f8f8; color: #396b6c; border: 1px solid #bdd7d5; } #secondaryButton:hover, #secondaryAction:hover, #clearLogButton:hover { background: #e0efed; }
         #primaryAction { background: #4d8f8b; color: white; border: 1px solid #417d7a; } #primaryAction:hover { background: #3f7d7a; } QPushButton:disabled { background: #e5ebeb; color: #91a0a3; border-color: #d5dddd; }
         #stageCard { background: #e8f4f2; border-color: #b9d9d5; } #pipelineStep { color: #397b78; font-size: 11px; font-weight: 600; } #runCard { background: #f0f8f7; border-color: #bddbd7; } #runStatus { color: #58727a; padding: 7px 0; }
@@ -533,14 +515,14 @@ void MainWindow::run_cleaning() {
     CleaningOptions options;
     options.reads_path           = reads_path_->text().toStdString();
     options.output_prefix        = output_prefix_->text().toStdString();
-    options.minimum_quality      = minimum_quality_->value();
-    options.minimum_read_length  = static_cast<std::size_t>(minimum_length_->value());
+    options.minimum_quality      = minimum_quality_->text().toInt();
+    options.minimum_read_length  = static_cast<std::size_t>(minimum_length_->text().toInt());
     options.adapter_prefix       = adapter_prefix_->text().toStdString();
     options.adapter_suffix       = adapter_suffix_->text().toStdString();
 
-    if (options.reads_path.empty() || options.output_prefix.empty()) {
-        QMessageBox::warning(this, "Missing input",
-                             "Please select a FASTQ file and an output prefix.");
+    const QString path_error = validate_pipeline_paths(reads_path_->text(), output_prefix_->text());
+    if (!path_error.isEmpty()) {
+        QMessageBox::warning(this, "Invalid input or output location", path_error);
         return;
     }
 
@@ -553,9 +535,17 @@ void MainWindow::run_cleaning() {
     QThread* thread = worker_thread_;
     MainWindow* self = this;
     connect(thread, &QThread::started, [options, self, thread]() {
-        const PipelineResult result = run_cleaning_to_files(options);
-        const QString summary = QString::fromStdString(result.summary);
-        const QString error   = QString::fromStdString(result.error);
+        QString summary;
+        QString error;
+        try {
+            const PipelineResult result = run_cleaning_to_files(options);
+            summary = QString::fromStdString(result.summary);
+            error = QString::fromStdString(result.error);
+        } catch (const std::exception& exception) {
+            error = QString("Unexpected error while cleaning reads: %1").arg(exception.what());
+        } catch (...) {
+            error = "Unexpected non-standard error while cleaning reads.";
+        }
         QMetaObject::invokeMethod(self, [self, summary, error]() {
             self->pipeline_finished(summary, error);
         }, Qt::QueuedConnection);
@@ -572,15 +562,16 @@ void MainWindow::run_graph_pipeline() {
     GraphPipelineOptions options;
     options.cleaning.reads_path          = reads_path_->text().toStdString();
     options.cleaning.output_prefix       = output_prefix_->text().toStdString();
-    options.cleaning.minimum_quality     = minimum_quality_->value();
-    options.cleaning.minimum_read_length = static_cast<std::size_t>(minimum_length_->value());
+    options.cleaning.minimum_quality     = minimum_quality_->text().toInt();
+    options.cleaning.minimum_read_length = static_cast<std::size_t>(minimum_length_->text().toInt());
     options.cleaning.adapter_prefix      = adapter_prefix_->text().toStdString();
     options.cleaning.adapter_suffix      = adapter_suffix_->text().toStdString();
-    options.kmer.kmer_length             = kmer_length_->value();
-    options.kmer.min_kmer_abundance      = static_cast<uint32_t>(min_kmer_abundance_->value());
+    options.kmer.kmer_length             = kmer_length_->text().toInt();
+    options.kmer.min_kmer_abundance      = static_cast<uint32_t>(min_kmer_abundance_->text().toInt());
     options.output_prefix                = options.cleaning.output_prefix;
-    if (options.cleaning.reads_path.empty()) {
-        QMessageBox::warning(this, "Missing input", "Please select a FASTQ file.");
+    const QString path_error = validate_pipeline_paths(reads_path_->text(), output_prefix_->text());
+    if (!path_error.isEmpty()) {
+        QMessageBox::warning(this, "Invalid input or output location", path_error);
         return;
     }
 
@@ -592,9 +583,17 @@ void MainWindow::run_graph_pipeline() {
     QThread* thread = worker_thread_;
     MainWindow* self = this;
     connect(thread, &QThread::started, [options, self, thread]() {
-        const GraphPipelineResult result = gnome::run_graph_pipeline(options);
-        const QString summary = QString::fromStdString(result.summary);
-        const QString error   = QString::fromStdString(result.error);
+        QString summary;
+        QString error;
+        try {
+            const GraphPipelineResult result = gnome::run_graph_pipeline(options);
+            summary = QString::fromStdString(result.summary);
+            error = QString::fromStdString(result.error);
+        } catch (const std::exception& exception) {
+            error = QString("Unexpected error while building the graph: %1").arg(exception.what());
+        } catch (...) {
+            error = "Unexpected non-standard error while building the graph.";
+        }
         QMetaObject::invokeMethod(self, [self, summary, error]() {
             self->pipeline_finished(summary, error);
         }, Qt::QueuedConnection);
@@ -611,21 +610,22 @@ void MainWindow::run_assembly_pipeline() {
     GraphPipelineOptions options;
     options.cleaning.reads_path          = reads_path_->text().toStdString();
     options.cleaning.output_prefix       = output_prefix_->text().toStdString();
-    options.cleaning.minimum_quality     = minimum_quality_->value();
-    options.cleaning.minimum_read_length = static_cast<std::size_t>(minimum_length_->value());
+    options.cleaning.minimum_quality     = minimum_quality_->text().toInt();
+    options.cleaning.minimum_read_length = static_cast<std::size_t>(minimum_length_->text().toInt());
     options.cleaning.adapter_prefix      = adapter_prefix_->text().toStdString();
     options.cleaning.adapter_suffix      = adapter_suffix_->text().toStdString();
-    options.kmer.kmer_length             = kmer_length_->value();
-    options.kmer.min_kmer_abundance      = static_cast<uint32_t>(min_kmer_abundance_->value());
+    options.kmer.kmer_length             = kmer_length_->text().toInt();
+    options.kmer.min_kmer_abundance      = static_cast<uint32_t>(min_kmer_abundance_->text().toInt());
     options.output_prefix                = options.cleaning.output_prefix;
     BlastOptions blast_options;
     blast_options.executable_path = blastn_path_->text().toStdString();
     blast_options.database_path = blast_database_path_->text().toStdString();
-    blast_options.minimum_identity = minimum_blast_identity_->value();
-    blast_options.minimum_query_coverage = minimum_blast_coverage_->value();
+    blast_options.minimum_identity = minimum_blast_identity_->text().toInt();
+    blast_options.minimum_query_coverage = minimum_blast_coverage_->text().toInt();
 
-    if (options.cleaning.reads_path.empty()) {
-        QMessageBox::warning(this, "Missing input", "Please select a FASTQ file.");
+    const QString path_error = validate_pipeline_paths(reads_path_->text(), output_prefix_->text());
+    if (!path_error.isEmpty()) {
+        QMessageBox::warning(this, "Invalid input or output location", path_error);
         return;
     }
 
@@ -637,9 +637,17 @@ void MainWindow::run_assembly_pipeline() {
     QThread* thread = worker_thread_;
     MainWindow* self = this;
     connect(thread, &QThread::started, [options, blast_options, self, thread]() {
-        const AssemblyPipelineResult result = gnome::run_assembly_pipeline(options, blast_options);
-        const QString summary = QString::fromStdString(result.summary);
-        const QString error   = QString::fromStdString(result.error);
+        QString summary;
+        QString error;
+        try {
+            const AssemblyPipelineResult result = gnome::run_assembly_pipeline(options, blast_options);
+            summary = QString::fromStdString(result.summary);
+            error = QString::fromStdString(result.error);
+        } catch (const std::exception& exception) {
+            error = QString("Unexpected error while assembling contigs: %1").arg(exception.what());
+        } catch (...) {
+            error = "Unexpected non-standard error while assembling contigs.";
+        }
         QMetaObject::invokeMethod(self, [self, summary, error]() {
             self->pipeline_finished(summary, error);
         }, Qt::QueuedConnection);
