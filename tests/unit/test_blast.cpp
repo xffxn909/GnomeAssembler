@@ -1,6 +1,9 @@
 #include "gnome_assembler/blast_identification.h"
 
 #include <iostream>
+#include <chrono>
+#include <filesystem>
+#include <fstream>
 #include <string>
 
 namespace {
@@ -66,11 +69,51 @@ void test_failures_are_explicit() {
     check(malformed.empty() && !error.empty(), "Malformed tabular BLAST data should be rejected.");
 }
 
+void test_process_invocation() {
+#ifdef _WIN32
+    namespace fs = std::filesystem;
+    const fs::path directory = fs::temp_directory_path() /
+        ("gnome_assembler_blast_test_" + std::to_string(
+            std::chrono::steady_clock::now().time_since_epoch().count()));
+    std::error_code ec;
+    fs::create_directories(directory, ec);
+    check(!ec, "BLAST invocation test directory should be created.");
+    if (ec) return;
+
+    const fs::path query = directory / "contigs.fasta";
+    const fs::path database = directory / "virus_db";
+    const fs::path tabular = directory / "results.tsv";
+    {
+        std::ofstream fasta(query);
+        fasta << ">contig_1\nACGTACGTACGTACGTACGT\n";
+        std::ofstream database_marker(database.string() + ".nin");
+        database_marker << "mock database marker\n";
+        check(static_cast<bool>(fasta) && static_cast<bool>(database_marker),
+              "BLAST invocation inputs should be written.");
+    }
+
+    gnome::BlastOptions options;
+    options.executable_path = GNOME_MOCK_BLASTN_PATH;
+    options.database_path = database.string();
+    options.minimum_identity = 90.0;
+    options.minimum_query_coverage = 80.0;
+    const gnome::BlastResult result = gnome::identify_contigs_with_blast(
+        query.string(), options, tabular.string());
+    check(result.requested, "A configured executable and database should request BLAST.");
+    check(result.identified, "The mock blastn process should produce a qualified hit.");
+    check(result.best_hit.subject_id == "NC_001422.1",
+          "The selected hit should be parsed from the mock process output.");
+    check(fs::exists(tabular), "BLAST invocation should create the requested tabular output.");
+    fs::remove_all(directory, ec);
+#endif
+}
+
 } // namespace
 
 int main() {
     test_parser_and_ranked_qualification();
     test_failures_are_explicit();
+    test_process_invocation();
     if (failures != 0) {
         std::cerr << failures << " test assertion(s) failed.\n";
         return 1;
