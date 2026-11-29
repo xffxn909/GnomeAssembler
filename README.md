@@ -92,3 +92,4 @@ This creates `sample.blast-results.tsv`, `sample.blast-report.txt`, and `sample.
 
 - [Complete implementation plan](docs/IMPLEMENTATION_PLAN.md)
 - [Build, GUI, CLI, BLAST+, limitations, and reproducibility guide](docs/USER_GUIDE.md)
+- [Final completion status and remaining optional work](docs/FINAL_PROJECT_STATUS.md)
