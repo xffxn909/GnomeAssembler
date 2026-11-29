@@ -28,6 +28,7 @@ compile_commands.json
 *.ilk
 
 # Local sequencing data and generated results
+/.tools/
 /data/raw/
 /data/clean/
 /data/reference/
