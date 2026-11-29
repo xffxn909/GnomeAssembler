@@ -3,9 +3,11 @@
 #include <QMainWindow>
 
 class QLineEdit;
+class QLabel;
 class QPlainTextEdit;
 class QPushButton;
 class QProgressBar;
+class QScrollArea;
 class QSpinBox;
 class QThread;
 
@@ -26,6 +28,7 @@ private:
     void run_assembly_pipeline();
     void set_running(bool running);
     void pipeline_finished(const QString& summary, const QString& error);
+    void navigate_to(QWidget* section);
 
     // --- Shared inputs ---
     QLineEdit* reads_path_ = nullptr;
@@ -50,8 +53,16 @@ private:
     QPushButton* graph_button_ = nullptr;
     QPushButton* assemble_button_ = nullptr;
     QPushButton* open_output_button_ = nullptr;
+    QPushButton* clear_log_button_ = nullptr;
     QProgressBar* progress_bar_ = nullptr;
     QPlainTextEdit* log_ = nullptr;
+    QLabel* status_label_ = nullptr;
+    QLabel* run_status_label_ = nullptr;
+    QScrollArea* workspace_scroll_ = nullptr;
+    QWidget* input_section_ = nullptr;
+    QWidget* cleaning_section_ = nullptr;
+    QWidget* graph_section_ = nullptr;
+    QWidget* assembly_section_ = nullptr;
 
     // --- Background thread (owned, nullable) ---
     QThread* worker_thread_ = nullptr;
