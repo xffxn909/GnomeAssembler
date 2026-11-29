@@ -94,6 +94,13 @@ if(BUILD_TESTING)
     target_link_libraries(gnome_assembler_blast_tests PRIVATE gnome_assembler_core)
     target_compile_features(gnome_assembler_blast_tests PRIVATE cxx_std_17)
     set_target_properties(gnome_assembler_blast_tests PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+    if(WIN32)
+        add_executable(gnome_assembler_mock_blastn tests/unit/mock_blastn.cpp)
+        target_compile_features(gnome_assembler_mock_blastn PRIVATE cxx_std_17)
+        target_compile_definitions(gnome_assembler_blast_tests PRIVATE
+            GNOME_MOCK_BLASTN_PATH="$<TARGET_FILE:gnome_assembler_mock_blastn>")
+        add_dependencies(gnome_assembler_blast_tests gnome_assembler_mock_blastn)
+    endif()
     add_test(NAME blast COMMAND gnome_assembler_blast_tests)
 
     add_executable(gnome_assembler_integration_tests tests/integration/test_pipeline.cpp)
