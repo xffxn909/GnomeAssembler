@@ -23,7 +23,8 @@ namespace {
 
 constexpr auto ink = "#17211e";
 constexpr auto citron = "#d2f57a";
-constexpr auto preference = "appearance/dark";
+constexpr auto darkPreference = "appearance/dark";
+constexpr auto motionPreference = "appearance/reducedMotion";
 
 // Paint once at high resolution so the mark also works in the Windows taskbar.
 QIcon monogram() {
@@ -71,6 +72,14 @@ QSettings preferences() {
     return QSettings(QSettings::IniFormat, QSettings::UserScope, "GnomeAssembler", "Desktop");
 }
 
+bool readFlag(const char* key) {
+    // INI files can return strings. QVariant::toBool also accepts arbitrary
+    // nonempty text, which would turn a damaged entry into an opt-in.
+    const auto value = preferences().value(key).toString().trimmed();
+    return value == QStringLiteral("1") ||
+           value.compare(QStringLiteral("true"), Qt::CaseInsensitive) == 0;
+}
+
 // Decorative motion mirrors the existing indeterminate widget's visibility.
 // No output, progress values or worker messages are sampled here.
 class Contours final : public QAbstractButton {
@@ -87,9 +96,9 @@ public:
         setMinimumHeight(40);
         auto* shortcut = new QShortcut(QKeySequence("Ctrl+Shift+M"), this);
         connect(shortcut, &QShortcut::activated, this, &QAbstractButton::click);
-        setChecked(preferences().value("appearance/reducedMotion", false).toBool());
+        setChecked(readFlag(motionPreference));
         connect(this, &QAbstractButton::toggled, this, [this](bool reduced) {
-            preferences().setValue("appearance/reducedMotion", reduced);
+            preferences().setValue(motionPreference, reduced);
             sync();
         });
         timer_.setInterval(40);
@@ -382,7 +391,7 @@ void install(QMainWindow& window, QHBoxLayout& header,
         toggle->setAccessibleName(toggle->text());
         toggle->setToolTip("Switch to " + toggle->text().toLower() + " (Ctrl+Shift+L)");
     };
-    const bool dark = preferences().value(preference, false).toBool();
+    const bool dark = readFlag(darkPreference);
     apply(dark);
     // Reserve the wider caption so adjacent items stay in place on toggle.
     toggle->ensurePolished();
@@ -394,7 +403,7 @@ void install(QMainWindow& window, QHBoxLayout& header,
     QObject::connect(toggle, &QToolButton::clicked, &window, [apply, enabled = dark]() mutable {
         enabled = !enabled;
         apply(enabled);
-        preferences().setValue(preference, enabled);
+        preferences().setValue(darkPreference, enabled);
     });
 }
 

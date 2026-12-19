@@ -44,6 +44,14 @@ int main(int argc, char** argv) {
     QTemporaryDir settings;
     if (!settings.isValid()) return 1;
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settings.path());
+    QSettings::setPath(QSettings::IniFormat, QSettings::SystemScope, settings.path());
+
+    // A damaged setting should fall back independently of its valid neighbor.
+    QSettings stored(QSettings::IniFormat, QSettings::UserScope, "GnomeAssembler", "Desktop");
+    stored.setValue("appearance/dark", "invalid");
+    stored.setValue("appearance/reducedMotion", "not-set");
+    stored.sync();
+    if (stored.status() != QSettings::NoError) return 14;
 
     Fixture first;
     auto* theme = first.findChild<QToolButton*>("appearanceToggle");
@@ -57,6 +65,10 @@ int main(int argc, char** argv) {
         || motion->focusPolicy() != Qt::StrongFocus || theme->accessibleName() != theme->text()) {
         std::cerr << "Appearance controls lack accessible names or keyboard focus\n";
         return 8;
+    }
+    if (theme->text() != "Dark mode" || motion->isChecked()) {
+        std::cerr << "Malformed preferences unexpectedly enabled appearance options\n";
+        return 15;
     }
     const auto light = first.styleSheet();
     const auto width = theme->width();
@@ -115,6 +127,15 @@ int main(int argc, char** argv) {
     if (changed()) {
         std::cerr << "Decoration continued moving while idle\n";
         return 7;
+    }
+    stored.setValue("appearance/dark", "  TRUE  ");
+    stored.setValue("appearance/reducedMotion", "broken");
+    stored.sync();
+    Fixture third;
+    auto* restored = third.findChild<QAbstractButton*>("ambientContours");
+    if (third.styleSheet() != first.styleSheet() || !restored || restored->isChecked()) {
+        std::cerr << "Valid and malformed preferences were not handled independently\n";
+        return 16;
     }
     return 0;
 }
