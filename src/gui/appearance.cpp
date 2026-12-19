@@ -5,13 +5,14 @@
 #include <QEvent>
 #include <QHBoxLayout>
 #include <QProgressBar>
-#include <QTimer>
 #include <QIcon>
 #include <QLabel>
 #include <QMainWindow>
 #include <QPainter>
 #include <QPainterPath>
 #include <QSettings>
+#include <QShortcut>
+#include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
 
@@ -79,7 +80,13 @@ public:
         setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Ignored);
         setCursor(Qt::PointingHandCursor);
         setCheckable(true);
-        setAccessibleName("Reduce motion");
+        setFocusPolicy(Qt::StrongFocus);
+        setText("Reduce motion");
+        setAccessibleName(text());
+        setAccessibleDescription("Keep the decorative sidebar artwork still.");
+        setMinimumHeight(40);
+        auto* shortcut = new QShortcut(QKeySequence("Ctrl+Shift+M"), this);
+        connect(shortcut, &QShortcut::activated, this, &QAbstractButton::click);
         setChecked(preferences().value("appearance/reducedMotion", false).toBool());
         connect(this, &QAbstractButton::toggled, this, [this](bool reduced) {
             preferences().setValue("appearance/reducedMotion", reduced);
@@ -100,14 +107,30 @@ public:
         return false;
     }
 
+    void showEvent(QShowEvent* event) override {
+        QAbstractButton::showEvent(event);
+        sync();
+    }
+
+    void hideEvent(QHideEvent* event) override {
+        timer_.stop();
+        QAbstractButton::hideEvent(event);
+    }
+
+    void resizeEvent(QResizeEvent* event) override {
+        QAbstractButton::resizeEvent(event);
+        sync();
+    }
+
     void paintEvent(QPaintEvent*) override {
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing);
         const double phase = timer_.isActive() ? elapsed_.elapsed() * 0.001 : 0.0;
-        if (height() >= 65) {
+        const int artHeight = height() - 40;
+        if (artHeight >= 65) {
             painter.save();
-            painter.translate(width() / 2.0, height() / 2.0);
-            const double scale = qMin(width() / 220.0, height() / 215.0);
+            painter.translate(width() / 2.0, artHeight / 2.0);
+            const double scale = qMin(width() / 220.0, artHeight / 215.0);
             painter.scale(scale, scale);
             QLinearGradient wash(-102, -85, 100, 90);
             wash.setColorAt(0, QColor("#48775b"));
@@ -123,26 +146,30 @@ public:
             }
             painter.restore();
         }
-        if (height() >= 32 || hasFocus()) {
-            painter.setPen(QPen(QColor(citron), 1.6, Qt::SolidLine, Qt::RoundCap));
-            if (hasFocus()) painter.drawRoundedRect(rect().adjusted(2, 2, -2, -2), 9, 9);
-            painter.translate(width() - 16, 16);
-            if (isChecked()) {
-                painter.drawPolygon(QPolygonF{{-3, -5}, {4, 0}, {-3, 5}});
-            } else {
-                painter.drawLine(-2, -4, -2, 4);
-                painter.drawLine(2, -4, 2, 4);
-            }
-        }
+        // Show a persistent, keyboard-accessible preference even when idle.
+        const QRectF row(1, height() - 39, width() - 2, 38);
+        painter.setPen(hasFocus() ? QPen(QColor(citron), 2) : QPen(Qt::NoPen));
+        painter.setBrush(QColor(underMouse() ? "#354b40" : "#24352e"));
+        painter.drawRoundedRect(row, 9, 9);
+        painter.setPen(QColor("#f2f5ed"));
+        painter.drawText(row.adjusted(12, 0, -56, 0), Qt::AlignLeft | Qt::AlignVCenter, text());
+        painter.setPen(Qt::NoPen);
+        const QRectF track(row.right() - 46, row.center().y() - 10, 34, 20);
+        painter.setBrush(QColor(isChecked() ? citron : "#9baea2"));
+        painter.drawRoundedRect(track, 10, 10);
+        painter.setBrush(QColor(ink));
+        const double centerX = isChecked() ? track.right() - 10 : track.left() + 10;
+        painter.drawEllipse(QPointF(centerX, track.center().y()), 7, 7);
     }
 
 private:
     void sync() {
-        setToolTip(isChecked() ? "Allow decorative motion" : "Reduce decorative motion");
-        if (active_ && !isChecked()) {
+        setToolTip("Toggle reduced motion (Ctrl+Shift+M)");
+        const bool animate = active_ && !isChecked() && isVisible() && height() >= 105;
+        if (animate && !timer_.isActive()) {
             elapsed_.start();
             timer_.start();
-        } else {
+        } else if (!animate) {
             timer_.stop();
         }
         update();
@@ -343,6 +370,8 @@ void install(QMainWindow& window, QHBoxLayout& header,
     toggle->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     toggle->setCursor(Qt::PointingHandCursor);
     toggle->setFocusPolicy(Qt::StrongFocus);
+    auto* shortcut = new QShortcut(QKeySequence("Ctrl+Shift+L"), toggle);
+    QObject::connect(shortcut, &QShortcut::activated, toggle, &QToolButton::click);
     header.addSpacing(8);
     header.addWidget(toggle);
 
@@ -351,13 +380,21 @@ void install(QMainWindow& window, QHBoxLayout& header,
         toggle->setIcon(mode_icon(dark));
         toggle->setText(dark ? "Light mode" : "Dark mode");
         toggle->setAccessibleName(toggle->text());
+        toggle->setToolTip("Switch to " + toggle->text().toLower() + " (Ctrl+Shift+L)");
     };
-    bool dark = preferences().value(preference, false).toBool();
+    const bool dark = preferences().value(preference, false).toBool();
     apply(dark);
-    QObject::connect(toggle, &QToolButton::clicked, &window, [apply, dark]() mutable {
-        dark = !dark;
-        apply(dark);
-        preferences().setValue(preference, dark);
+    // Reserve the wider caption so adjacent items stay in place on toggle.
+    toggle->ensurePolished();
+    const auto metrics = toggle->fontMetrics();
+    const int larger = qMax(metrics.horizontalAdvance("Light mode"),
+                            metrics.horizontalAdvance("Dark mode"));
+    toggle->setMinimumWidth(toggle->sizeHint().width() + larger -
+                            metrics.horizontalAdvance(toggle->text()) + 2);
+    QObject::connect(toggle, &QToolButton::clicked, &window, [apply, enabled = dark]() mutable {
+        enabled = !enabled;
+        apply(enabled);
+        preferences().setValue(preference, enabled);
     });
 }
 

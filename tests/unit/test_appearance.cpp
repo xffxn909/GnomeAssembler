@@ -53,7 +53,29 @@ int main(int argc, char** argv) {
         return 2;
     }
 
+    if (motion->text() != "Reduce motion" || motion->accessibleName() != motion->text()
+        || motion->focusPolicy() != Qt::StrongFocus || theme->accessibleName() != theme->text()) {
+        std::cerr << "Appearance controls lack accessible names or keyboard focus\n";
+        return 8;
+    }
     const auto light = first.styleSheet();
+    const auto width = theme->width();
+    first.activateWindow();
+    QApplication::processEvents();
+    const auto modifiers = Qt::ControlModifier | Qt::ShiftModifier;
+    QTest::keyClick(&first, Qt::Key_L, modifiers);
+    QApplication::processEvents();
+    if (first.styleSheet() == light || width != theme->width()
+        || theme->accessibleName() != theme->text()) {
+        std::cerr << "Theme shortcut or button geometry check failed\n";
+        return 9;
+    }
+    QTest::keyClick(&first, Qt::Key_L, modifiers);
+    if (first.styleSheet() != light) return 10;
+    QTest::keyClick(&first, Qt::Key_M, modifiers);
+    if (!motion->isChecked()) return 11;
+    QTest::keyClick(&first, Qt::Key_M, modifiers);
+    if (motion->isChecked()) return 12;
     theme->click();
     if (light == first.styleSheet() || first.styleSheet().contains('@')) {
         std::cerr << "Invalid theme switch\n";
@@ -65,6 +87,10 @@ int main(int argc, char** argv) {
         QTest::qWait(180);
         return motion->grab().toImage() != frame;
     };
+    if (changed()) {
+        std::cerr << "Idle decoration should be still\n";
+        return 13;
+    }
     first.bar->show();
     QApplication::processEvents();
     if (!changed()) {
