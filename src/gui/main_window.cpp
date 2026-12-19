@@ -1,3 +1,4 @@
+#include "appearance.h"
 #include "gnome_assembler/main_window.h"
 
 #include "gnome_assembler/assembly_pipeline.h"
@@ -124,11 +125,9 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     auto* side_layout = new QVBoxLayout(sidebar);
     side_layout->setContentsMargins(18, 22, 18, 18);
     side_layout->setSpacing(8);
-    auto* brand = new QLabel("<b>Gnome</b><span style='color:#4d8f8b'>Assembler</span>", sidebar);
-    brand->setObjectName("brand");
+    appearance::add_wordmark(*side_layout);
     auto* brand_detail = new QLabel("GENOME ASSEMBLY WORKBENCH", sidebar);
     brand_detail->setObjectName("brandDetail");
-    side_layout->addWidget(brand);
     side_layout->addWidget(brand_detail);
     side_layout->addSpacing(28);
 
@@ -146,7 +145,8 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
         navigation->addButton(button);
         side_layout->addWidget(button);
     }
-    side_layout->addStretch();
+    auto* artwork = appearance::ornament(sidebar);
+    side_layout->addWidget(artwork, 1);
     auto* side_note = new QLabel("LOCAL PIPELINE\nReady for FASTQ input", sidebar);
     side_note->setObjectName("sideNote");
     side_note->setWordWrap(true);
@@ -162,7 +162,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     auto* header = new QFrame(main_column);
     header->setObjectName("topHeader");
     auto* header_layout = new QHBoxLayout(header);
-    header_layout->setContentsMargins(24, 18, 24, 18);
+    header_layout->setContentsMargins(3, 7, 3, 7);
     auto* heading = new QLabel("Assembly workspace", header);
     heading->setObjectName("heading");
     auto* status = new QFrame(header);
@@ -178,9 +178,11 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     main_layout->addWidget(header);
 
     workspace_scroll_ = new QScrollArea(main_column);
+    workspace_scroll_->setObjectName("workspaceScroll");
     workspace_scroll_->setWidgetResizable(true);
     workspace_scroll_->setFrameShape(QFrame::NoFrame);
     auto* workspace = new QWidget(workspace_scroll_);
+    workspace->setObjectName("workspace");
     auto* workspace_layout = new QHBoxLayout(workspace);
     workspace_layout->setContentsMargins(2, 2, 2, 2);
     workspace_layout->setSpacing(14);
@@ -190,7 +192,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     primary_layout->setSpacing(14);
 
     // ---- Input / Output ----
-    input_section_ = new QGroupBox("Input & output", primary_column);
+    input_section_ = new QGroupBox("Input && output", primary_column);
     input_section_->setObjectName("glassCard");
     auto* io_box = static_cast<QGroupBox*>(input_section_);
     auto* io_form = new QFormLayout(io_box);
@@ -360,23 +362,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     shell->addWidget(main_column, 1);
     setCentralWidget(content);
 
-    setStyleSheet(R"(
-        QMainWindow, #appSurface { background: #eaf1f3; color: #244049; font-family: "Segoe UI", sans-serif; }
-        #sidebar, #topHeader, #glassCard, #stageCard, #runCard, #logCard { background: rgba(255, 255, 255, 220); border: 1px solid rgba(103, 139, 146, 92); border-radius: 14px; }
-        #sidebar { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #294f57, stop:1 #1e3942); border-color: #244851; }
-        #brand { font-size: 22px; color: #f5fbfb; } #brandDetail { color: #b7d5d4; font-size: 9px; letter-spacing: 1.2px; }
-        #topHeader { background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #f9fdfd, stop:1 #e8f3f2); border-color: #bcd8d5; } #heading { font-size: 23px; font-weight: 600; color: #203e47; } #sectionTitle span { font-size: 11px; font-weight: 400; color: #71868e; }
-        #sectionTitle { font-size: 14px; color: #264952; } #statusPill { background: #e2f2f0; border: 1px solid #afd5d0; border-radius: 12px; } #statusLabel { color: #337570; font-weight: 600; }
-        #navigationButton { text-align: left; border: none; border-radius: 8px; padding: 10px 12px; color: #c6dcdd; font-size: 13px; } #navigationButton:hover { background: rgba(137, 190, 185, 52); color: #ffffff; } #navigationButton:checked { background: #69a9a4; color: #ffffff; font-weight: 600; }
-        #sideNote { background: rgba(255, 255, 255, 22); color: #d1e4e3; border: 1px solid rgba(220, 243, 241, 42); border-radius: 10px; padding: 12px; font-size: 10px; }
-        QGroupBox { font-weight: 600; color: #254954; background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 rgba(255,255,255,244), stop:1 rgba(240,248,247,230)); border: 1px solid rgba(95, 142, 146, 125); border-radius: 14px; padding-top: 22px; } QGroupBox::title { subcontrol-origin: padding; subcontrol-position: top left; left: 20px; top: 8px; padding: 0; }
-        QLabel { color: #47616a; } QLineEdit { background: rgba(255,255,255,235); border: 1px solid #c8d9dc; border-radius: 7px; padding: 7px 9px; min-height: 20px; } QLineEdit:focus { border: 1px solid #5eaaa3; }
-        QPushButton { border-radius: 7px; padding: 8px 12px; font-weight: 600; } #secondaryButton, #secondaryAction, #clearLogButton { background: #f3f8f8; color: #396b6c; border: 1px solid #bdd7d5; } #secondaryButton:hover, #secondaryAction:hover, #clearLogButton:hover { background: #e0efed; }
-        #primaryAction { background: #4d8f8b; color: white; border: 1px solid #417d7a; } #primaryAction:hover { background: #3f7d7a; } QPushButton:disabled { background: #e5ebeb; color: #91a0a3; border-color: #d5dddd; }
-        #stageCard { background: #e8f4f2; border-color: #b9d9d5; } #pipelineStep { color: #397b78; font-size: 11px; font-weight: 600; } #runCard { background: #f0f8f7; border-color: #bddbd7; } #runStatus { color: #58727a; padding: 7px 0; }
-        QPlainTextEdit { background: #1f343b; color: #d9eeee; border: 1px solid #355159; border-radius: 8px; padding: 8px; font-family: Consolas, monospace; font-size: 11px; } QProgressBar { border: 1px solid #b8d4d1; border-radius: 5px; background: #eff6f5; height: 8px; } QProgressBar::chunk { background: #59a39d; border-radius: 4px; }
-        QScrollArea { background: transparent; } QScrollBar:vertical { width: 10px; margin: 3px 1px; background: #e1ebed; border-radius: 5px; } QScrollBar::handle:vertical { background: #91b4b4; border-radius: 4px; min-height: 34px; } QScrollBar::handle:vertical:hover { background: #5f9794; } QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; } QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }
-    )");
+    appearance::install(*this, *header_layout, *artwork, *progress_bar_);
 
     // ---- Connections ----
     connect(reads_button, &QPushButton::clicked,

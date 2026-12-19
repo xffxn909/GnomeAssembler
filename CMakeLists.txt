@@ -36,6 +36,7 @@ target_compile_features(gnome_assembler_core PUBLIC cxx_std_17)
 # ---------------------------------------------------------------------------
 add_executable(gnome_assembler
     src/main.cpp
+    src/gui/appearance.cpp
     src/gui/main_window.cpp
     include/gnome_assembler/main_window.h)
 
@@ -57,6 +58,10 @@ endif()
 # ---------------------------------------------------------------------------
 include(CTest)
 if(BUILD_TESTING)
+    add_executable(appearance_tests tests/unit/test_appearance.cpp src/gui/appearance.cpp)
+    target_link_libraries(appearance_tests PRIVATE Qt6::Widgets Qt6::Test)
+    add_test(NAME appearance COMMAND appearance_tests)
+
     # Milestone 1: cleaning tests
     add_executable(gnome_assembler_tests tests/unit/test_cleaning.cpp)
     target_link_libraries(gnome_assembler_tests PRIVATE gnome_assembler_core)
@@ -66,6 +71,7 @@ if(BUILD_TESTING)
     # Milestone 1: GUI window smoke test
     add_executable(gnome_assembler_gui_tests
         tests/unit/test_main_window.cpp
+        src/gui/appearance.cpp
         src/gui/main_window.cpp
         include/gnome_assembler/main_window.h)
     target_link_libraries(gnome_assembler_gui_tests PRIVATE gnome_assembler_core Qt6::Widgets Qt6::Test)

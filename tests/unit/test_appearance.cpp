@@ -1,0 +1,94 @@
+#include "../../src/gui/appearance.h"
+
+#include <QAbstractButton>
+#include <QApplication>
+#include <QHBoxLayout>
+#include <QMainWindow>
+#include <QProgressBar>
+#include <QSettings>
+#include <QTemporaryDir>
+#include <QTest>
+#include <QToolButton>
+#include <QVBoxLayout>
+
+#include <iostream>
+
+// Exercise the presentation layer in isolation, with disposable preferences.
+class Fixture : public QMainWindow {
+public:
+    Fixture() {
+        setAttribute(Qt::WA_DontShowOnScreen);
+        auto* surface = new QWidget;
+        surface->setObjectName("appSurface");
+        setCentralWidget(surface);
+        auto* layout = new QVBoxLayout(surface);
+        auto* header = new QHBoxLayout;
+        layout->addLayout(header);
+        auto* artwork = gnome::appearance::ornament(surface);
+        layout->addWidget(artwork, 1);
+        bar = new QProgressBar(surface);
+        bar->setRange(0, 0);
+        bar->hide();
+        layout->addWidget(bar);
+        gnome::appearance::install(*this, *header, *artwork, *bar);
+        resize(420, 400);
+        show();
+        QApplication::processEvents();
+    }
+
+    QProgressBar* bar;
+};
+
+int main(int argc, char** argv) {
+    QApplication app(argc, argv);
+    QTemporaryDir settings;
+    if (!settings.isValid()) return 1;
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settings.path());
+
+    Fixture first;
+    auto* theme = first.findChild<QToolButton*>("appearanceToggle");
+    auto* motion = first.findChild<QAbstractButton*>("ambientContours");
+    if (!theme || !motion || first.windowIcon().isNull()) {
+        std::cerr << "Missing appearance controls or icon\n";
+        return 2;
+    }
+
+    const auto light = first.styleSheet();
+    theme->click();
+    if (light == first.styleSheet() || first.styleSheet().contains('@')) {
+        std::cerr << "Invalid theme switch\n";
+        return 3;
+    }
+
+    auto changed = [motion] {
+        const auto frame = motion->grab().toImage();
+        QTest::qWait(180);
+        return motion->grab().toImage() != frame;
+    };
+    first.bar->show();
+    QApplication::processEvents();
+    if (!changed()) {
+        std::cerr << "No motion in active decoration\n";
+        return 4;
+    }
+
+    QTest::keyClick(motion, Qt::Key_Space);
+    if (!motion->isChecked() || changed()) {
+        std::cerr << "Reduced motion did not stop the animation\n";
+        return 5;
+    }
+    Fixture second;
+    auto* saved = second.findChild<QAbstractButton*>("ambientContours");
+    if (second.styleSheet() != first.styleSheet() || !saved || !saved->isChecked()) {
+        std::cerr << "Appearance settings were lost\n";
+        return 6;
+    }
+    motion->click();
+    first.bar->hide();
+    QApplication::processEvents();
+    if (changed()) {
+        std::cerr << "Decoration continued moving while idle\n";
+        return 7;
+    }
+    return 0;
+}
