@@ -14,3 +14,27 @@ The artwork is decorative. It cannot indicate how much work has finished or conf
 ## What the automated checks cover
 
 The standalone appearance test uses temporary preferences and a plain Qt window. It checks names, keyboard access, theme changes, button geometry, and saved settings. It shows and hides an indeterminate widget and compares images of the sidebar to check motion, reduced motion and idle behavior.
+
+The main-window test checks the window title, controls, editable numeric
+fields and layout with separate temporary preferences. CTest uses Qt's
+offscreen platform for both tests. On Windows it also supplies the runtime
+directories without changing the user's system settings.
+
+The Windows desktop workflow checks each push and pull requests targeting
+`main`. Debug and Release jobs retain the JUnit XML and CTest log for 14 days.
+Each artifact name includes the tested SHA. For a pull request this can be
+GitHub's temporary merge commit.
+
+## Desktop build metadata
+
+The desktop link step writes `build-info.json` beside the executable. It
+records the CMake version of the project, build configuration, Git commit,
+tracked changes and executable SHA-256. Without Git history the commit is
+`unknown` and the tracked-change flag is `null`. Untracked files are excluded.
+
+The CMake install component `Desktop` stages only the executable and its
+matching manifest. Use a new, empty directory under `dist/` for each package.
+Staging rejects a mismatched checksum or a nonempty destination. Keep the
+manifest in the package alongside the executable. This step excludes test
+programs, build caches and logs. Qt runtime files are separate and the
+staged pair alone is not a portable distribution.

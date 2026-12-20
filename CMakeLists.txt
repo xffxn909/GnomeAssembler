@@ -42,6 +42,30 @@ add_executable(gnome_assembler
 
 target_link_libraries(gnome_assembler PRIVATE gnome_assembler_core Qt6::Widgets)
 
+# Record provenance when the executable is linked, not when it is copied.
+add_custom_command(TARGET gnome_assembler POST_BUILD
+    COMMAND "${CMAKE_COMMAND}" "-DBINARY=$<TARGET_FILE:gnome_assembler>"
+        "-DVERSION=${PROJECT_VERSION}" "-DCONFIG=$<CONFIG>"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/WriteBuildInfo.cmake"
+    VERBATIM)
+
+# Stage only the application and its matching manifest, never a build tree.
+install(CODE [[
+    file(GLOB existing "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/*")
+    if(existing)
+        message(FATAL_ERROR "Choose an empty desktop staging directory.")
+    endif()
+    file(READ "$<TARGET_FILE_DIR:gnome_assembler>/build-info.json" metadata)
+    string(JSON expected GET "${metadata}" executableSha256)
+    file(SHA256 "$<TARGET_FILE:gnome_assembler>" actual)
+    if(NOT actual STREQUAL expected OR CMAKE_INSTALL_DO_STRIP)
+        message(FATAL_ERROR "Desktop staging requires the original, unmodified executable.")
+    endif()
+]] COMPONENT Desktop EXCLUDE_FROM_ALL)
+install(TARGETS gnome_assembler RUNTIME DESTINATION . COMPONENT Desktop EXCLUDE_FROM_ALL)
+install(FILES "$<TARGET_FILE_DIR:gnome_assembler>/build-info.json"
+    DESTINATION . COMPONENT Desktop EXCLUDE_FROM_ALL)
+
 # ---------------------------------------------------------------------------
 # Compiler warnings
 # ---------------------------------------------------------------------------
