@@ -78,6 +78,20 @@ if(BUILD_TESTING)
     target_compile_features(gnome_assembler_gui_tests PRIVATE cxx_std_17)
     add_test(NAME gui_window COMMAND gnome_assembler_gui_tests)
 
+    set_tests_properties(appearance gui_window PROPERTIES
+        LABELS desktop TIMEOUT 30 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+    if(WIN32)
+        # Qt Test and the compiler runtime may be absent from the caller's PATH.
+        get_filename_component(compiler_bin "${CMAKE_CXX_COMPILER}" DIRECTORY)
+        if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.22)
+            set_tests_properties(appearance gui_window PROPERTIES ENVIRONMENT_MODIFICATION
+                "PATH=path_list_prepend:${compiler_bin};PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>")
+        else()
+            string(REPLACE ";" "\\;" test_path "$<TARGET_FILE_DIR:Qt6::Core>;${compiler_bin};$ENV{PATH}")
+            set_property(TEST appearance gui_window APPEND PROPERTY ENVIRONMENT "PATH=${test_path}")
+        endif()
+    endif()
+
     # Milestone 2: k-mer and graph tests
     add_executable(gnome_assembler_graph_tests tests/unit/test_graph.cpp)
     target_link_libraries(gnome_assembler_graph_tests PRIVATE gnome_assembler_core)

@@ -17,7 +17,8 @@
 class Fixture : public QMainWindow {
 public:
     Fixture() {
-        setAttribute(Qt::WA_DontShowOnScreen);
+        // CTest selects the offscreen platform. Qt still needs an active
+        // top-level window to dispatch window-scoped keyboard shortcuts.
         auto* surface = new QWidget;
         surface->setObjectName("appSurface");
         setCentralWidget(surface);
@@ -73,13 +74,18 @@ int main(int argc, char** argv) {
     const auto light = first.styleSheet();
     const auto width = theme->width();
     first.activateWindow();
-    QApplication::processEvents();
+    if (!QTest::qWaitForWindowActive(&first, 3000)) {
+        std::cerr << "Appearance window did not become active\n";
+        return 17;
+    }
     const auto modifiers = Qt::ControlModifier | Qt::ShiftModifier;
     QTest::keyClick(&first, Qt::Key_L, modifiers);
     QApplication::processEvents();
     if (first.styleSheet() == light || width != theme->width()
         || theme->accessibleName() != theme->text()) {
-        std::cerr << "Theme shortcut or button geometry check failed\n";
+        std::cerr << "Theme shortcut check failed. Theme changed=" << (first.styleSheet() != light)
+                  << ", width=" << width << " -> " << theme->width()
+                  << ", accessible name matches=" << (theme->accessibleName() == theme->text()) << '\n';
         return 9;
     }
     QTest::keyClick(&first, Qt::Key_L, modifiers);

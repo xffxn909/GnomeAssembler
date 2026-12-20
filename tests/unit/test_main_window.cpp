@@ -3,6 +3,8 @@
 #include <QApplication>
 #include <QLineEdit>
 #include <QPushButton>
+#include <QSettings>
+#include <QTemporaryDir>
 #include <QTest>
 #include <QWidget>
 
@@ -10,6 +12,13 @@
 
 int main(int argc, char* argv[]) {
     QApplication application(argc, argv);
+    QTemporaryDir settings;
+    if (!settings.isValid()) {
+        std::cerr << "Could not create temporary desktop preferences.\n";
+        return 1;
+    }
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settings.path());
+    QSettings::setPath(QSettings::IniFormat, QSettings::SystemScope, settings.path());
     gnome::MainWindow window;
 
     if (window.windowTitle() != "GnomeAssembler - FASTQ Cleaning, Graph & Assembly") {
@@ -57,7 +66,9 @@ int main(int argc, char* argv[]) {
         QTest::keyClick(editor, Qt::Key_A, Qt::ControlModifier);
         QTest::keyClicks(editor, input);
         QTest::keyClick(editor, Qt::Key_Return);
-        if (editor->text().toInt() != expected) {
+        bool valid = false;
+        const int actual = editor->text().toInt(&valid);
+        if (!valid || actual != expected) {
             std::cerr << "Typing into numeric input did not set " << object_name << ".\n";
             return false;
         }
