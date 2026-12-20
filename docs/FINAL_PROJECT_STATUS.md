@@ -1,8 +1,8 @@
-# GnomeAssembler final project status
+# GnomeAssembler project status
 
-**Release status:** Version 1.0.0 implementation complete  
-**Latest release commit:** `6f11337 feat: complete BLAST identification and release hardening`  
-**Repository branch:** `main`
+The project version comes from [CMakeLists.txt](../CMakeLists.txt). The desktop
+build records its source revision in [build-info.json](APPEARANCE_DEMO.md#desktop-build-metadata).
+For commit-specific results, see the [Windows desktop workflow](https://github.com/xffxn909/GnomeAssembler/actions/workflows/desktop.yml).
 
 ## Project purpose
 
@@ -64,11 +64,8 @@ GnomeAssembler is a Windows-focused C++17 application for de novo assembly of sm
 
 ### Milestone 6: hardening and submission readiness
 
-- Project version set to `1.0.0`.
 - Build, GUI, CLI, BLAST+, data-provenance, limitation, and reproducibility guidance in [USER_GUIDE.md](USER_GUIDE.md).
 - Simulated circular-virus FASTQ fixture and complete pipeline integration test.
-- Debug and Release builds compiled and tested during final verification.
-- README and implementation plan updated to show all milestones as complete.
 
 ## Output artifacts
 
@@ -84,13 +81,15 @@ For a successful `assemble --output results\\sample` run, the pipeline can creat
 
 The cleaning-only command also produces cleaned FASTQ, cleaned FASTA, and a cleaning summary.
 
-## Final verification completed
+## Verification scope
 
-- Debug build completed successfully.
-- Release build completed successfully.
-- Cleaning, graph, assembly, verification, BLAST parser, and integration tests passed in both configurations.
-- The simulated circular-virus CLI run produced one circular contig, consumed all retained graph edges, and reported 100% cleaned-read coverage.
-- A BLAST-unavailable CLI run retained assembly results and produced an explicit `not identified` report.
+The Windows workflow builds and runs the appearance and main-window tests in
+Debug and Release. Each job saves its CTest log and JUnit report under the
+tested commit. A passing desktop check covers only those two tests.
+
+Local CTest logs from November 29, 2026 recorded seven passing Release tests
+and six passing Debug tests. The Debug run omitted the window test. Those
+logs predate the desktop appearance changes and do not certify a later build.
 
 ## Known limitations
 
@@ -99,7 +98,7 @@ The cleaning-only command also produces cleaned FASTQ, cleaned FASTA, and a clea
 - A complete internal report means retained reads and graph edges are represented. It is not an independent biological validation.
 - BLAST identification depends on a user-installed Windows `blastn` executable and a user-provided, preformatted local database. No external database is bundled or downloaded.
 - Synthetic tracked fixtures validate behavior only; they are not real sequencing datasets or biological performance benchmarks.
-- The GUI is covered by construction-level smoke checks. Final visual usability validation should be performed manually on the target Windows/Qt deployment environment.
+- Offscreen checks cover window layout, input controls and appearance preferences. The [desktop demo](APPEARANCE_DEMO.md) describes interactive visual checks.
 
 ## Remaining optional follow-up work
 
@@ -109,7 +108,7 @@ The planned six milestones are complete. The following are enhancements rather t
 2. Add graph simplification techniques such as tip clipping, bubble handling, and stronger repeat/ambiguity reporting.
 3. Support multi-contig extraction for non-Eulerian or disconnected components while preserving conservative completeness claims.
 4. Add automated tests using a controlled mock `blastn` executable to exercise process invocation in addition to the existing saved-tabular parser tests.
-5. Produce packaged Windows distributions with Qt deployment tooling and optionally a CI workflow for Debug/Release builds.
+5. Verify the complete Qt runtime in a portable Windows distribution.
 6. Add richer GUI progress reporting, cancellation, and a dedicated report view.
 
 ## Reproducibility record
